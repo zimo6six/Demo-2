@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: bank-service-buggy
+  datasource:
+    url: jdbc:mysql://localhost:3306/bankdb?useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: root123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      # ================================================================
+      # 🔴 Bug 1: 连接池瓶颈
+      # maximum-pool-size 被设置为 1（正常应为 10-20）
+      # 症状：并发请求全部阻塞 → API 返回 503 Service Unavailable
+      # 根因：每次只有 1 个连接可用，后续请求在 connection-timeout 后超时
+      # ================================================================
+      maximum-pool-size: 1        # ❌ 瓶颈：正常值应为 20
+      minimum-idle: 1
+      connection-timeout: 3000    # 3 秒即超时，加速 503 暴露
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      pool-name: BankHikariPool-Buggy
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.bank: DEBUG
+    com.zaxxer.hikari: WARN
+  file:
+    name: logs/error.log
+  pattern:
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+bank:
+  transfer:
+    max-amount: 500000
+    large-amount-threshold: 50000
+  transaction-logger:
+    max-history-size: 999999999   # ❌ Bug 3 配合：上限设为近乎无限
+    retain-size: 999999999
